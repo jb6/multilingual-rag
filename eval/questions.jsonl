@@ -1,0 +1,14 @@
+{"question": "How many days of paid annual leave do employees get?", "lang": "en", "expected_source": "employee_handbook_en.md"}
+{"question": "What is the daily limit for meal expenses when travelling?", "lang": "en", "expected_source": "employee_handbook_en.md"}
+{"question": "How long is parental leave?", "lang": "en", "expected_source": "employee_handbook_en.md"}
+{"question": "Combien de jours par semaine peut-on télétravailler ?", "lang": "fr", "expected_source": "politique_teletravail_fr.md"}
+{"question": "Quel est le montant de l'indemnité mensuelle de télétravail ?", "lang": "fr", "expected_source": "politique_teletravail_fr.md"}
+{"question": "Est-ce que je peux travailler depuis l'étranger ?", "lang": "fr", "expected_source": "politique_teletravail_fr.md"}
+{"question": "כמה תווים צריכה להכיל סיסמה?", "lang": "he", "expected_source": "security_policy_he.md"}
+{"question": "מה עושים אם המחשב הנייד נגנב?", "lang": "he", "expected_source": "security_policy_he.md"}
+{"question": "Which day is mandatory in the office?", "lang": "en", "expected_source": "politique_teletravail_fr.md", "note": "cross-lingual: English question, French source"}
+{"question": "How do I report a phishing email?", "lang": "en", "expected_source": "security_policy_he.md", "note": "cross-lingual: English question, Hebrew source"}
+{"question": "Quel est le budget de formation annuel ?", "lang": "fr", "expected_source": "employee_handbook_en.md", "note": "cross-lingual: French question, English source"}
+{"question": "כמה ימי חופשה שנתית יש לעובדים?", "lang": "he", "expected_source": "employee_handbook_en.md", "note": "cross-lingual: Hebrew question, English source"}
+{"question": "What is the company's stock option vesting schedule?", "lang": "en", "expected_source": null, "note": "unanswerable"}
+{"question": "Quelle est la politique concernant les animaux au bureau ?", "lang": "fr", "expected_source": null, "note": "unanswerable"}
