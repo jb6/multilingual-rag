@@ -1,27 +1,39 @@
-# Multilingual RAG — Hebrew · French · English
+# Multilingual RAG: Hebrew, French, English
 
-A small, end-to-end **retrieval-augmented generation (RAG)** system that answers questions over company documents written in three languages, with **cited sources**, **structured JSON output**, a **FastAPI** endpoint and an **evaluation harness**.
+Ask a question in one of three languages, and get an answer from company documents, with its source. If the documents don't contain the answer, the system says so instead of guessing.
 
-The interesting part is multilingual: a question asked in Hebrew can be answered from an English document, and the evaluation measures exactly how well that works.
+![Illustration: a question about paid leave is answered with its source; a question about stock options is answered "the documents don't cover it"](docs/example.jpg)
 
-```
-documents (.md/.txt/.pdf) ──► heading-aware chunking ──► embeddings ──► vector index
-                                                                            │
-question ──► embed ──► top-k cosine search ──► numbered passages ──► LLM ──► {answer, citations, found}
-```
+## Architecture
 
-## Features
+![Architecture: documents are cut into chunks and indexed once; each question searches the index, and the model answers from four numbered passages](docs/architecture.svg)
 
-- **Ingestion** of Markdown, text and PDF files
-- **Heading-aware chunking** with size limit and overlap; every chunk keeps its section title
-- **Two embedding backends**
-  - `openai` — dense multilingual embeddings (`text-embedding-3-small`), cross-lingual retrieval
-  - `tfidf` — offline character n-gram baseline, no API key needed (used in tests)
-- **Grounded generation**: the model answers only from the retrieved passages, cites them as `[1]`, `[2]`, answers in the question's language, and returns `found: false` instead of guessing
-- **Validated JSON output** (Pydantic); invalid citations are filtered out
-- **Evaluation**: hit@k, MRR, per-language retrieval accuracy, citation accuracy, abstention accuracy on unanswerable questions
-- **FastAPI** service (`/ask`, `/health`) and a CLI
-- **Tests** with a fake LLM client, so the suite runs offline
+**Stack:** Python, NumPy, scikit-learn, Pydantic, FastAPI, pytest. The language model and the embeddings use any OpenAI-compatible service.
+
+## Technical decisions
+
+| Problem | Solution |
+| --- | --- |
+| A whole document is too long, and only one part answers | The text is cut by title, 700 characters maximum, and each chunk keeps its title |
+| A sentence can be cut in the middle | Each chunk repeats the last 100 characters of the previous one |
+| The model can invent an answer | It receives only four numbered passages, must cite them, and returns `found: false` when the answer is absent |
+| The model can cite a passage that doesn't exist | The output is validated with Pydantic, and citations outside the four passages are removed |
+| A question and its answer can be in different languages | Two methods with the same interface: `tfidf` compares letters, `openai` compares meaning |
+| How to know if a change is better | 14 fixed questions, two of them without an answer, and the same metrics for every version |
+| Tests must not need internet or a key | The baseline works offline, and the tests use a fake model |
+| No database to install for a few thousand chunks | A NumPy matrix with cosine search, behind a small interface that pgvector or FAISS could replace |
+
+## Evaluation
+
+`eval/questions.jsonl` has 14 questions: 12 with an answer in the documents, and 2 without. Results of the offline baseline (`python cli.py eval`):
+
+| Method | Right document in the first 4 | MRR | English | French | Hebrew |
+| --- | --- | --- | --- | --- | --- |
+| `tfidf` (groups of letters) | **9 of 12** (0.75) | 0.75 | 0.60 | 1.00 | 0.67 |
+
+**The three misses have one cause:** the question and the document are in different languages. For example, "How many days of paid annual leave do employees get?" gives the right chunk a score of 0.387. The same question in Hebrew gives it exactly 0, because Hebrew and English share no letters.
+
+This is the reference that multilingual embeddings must beat. Their results are not published here yet. To measure them: `python cli.py ingest --backend openai && python cli.py eval --llm`, which also gives citation and "not found" accuracy.
 
 ## Quick start
 
@@ -51,7 +63,7 @@ curl -X POST localhost:8000/ask -H "Content-Type: application/json" \
      -d '{"question": "How do I report a phishing email?"}'
 ```
 
-Example response (shape):
+Shape of the response (illustrative values):
 
 ```json
 {
@@ -66,18 +78,6 @@ Example response (shape):
   ]
 }
 ```
-
-## Evaluation
-
-`eval/questions.jsonl` holds 14 questions: same-language, **cross-lingual** (e.g. English question → Hebrew source) and **unanswerable** ones (the system should say it doesn't know).
-
-Results with the offline TF-IDF baseline (`python cli.py eval`):
-
-| Backend | hit@4 | MRR | EN questions | FR questions | HE questions |
-|---|---|---|---|---|---|
-| TF-IDF (char n-grams) | 0.75 | 0.75 | 0.60 | 1.00 | 0.67 |
-
-All misses are cross-lingual questions: character n-grams can only match text in the same language. This is the baseline that dense multilingual embeddings are measured against. Run `python cli.py ingest --backend openai && python cli.py eval --llm` to get the dense-embedding numbers, plus citation and abstention accuracy.
 
 ## Project structure
 
@@ -96,12 +96,6 @@ data/docs/       sample documents (EN, FR, HE)
 eval/            evaluation questions
 tests/           pytest suite (runs offline)
 ```
-
-## Design notes
-
-- **Why a NumPy index?** For a few thousand chunks, an in-memory matrix with cosine similarity is fast and needs no infrastructure. `VectorIndex` has a small interface (`build`, `search`, `save`, `load`) that could be backed by pgvector or FAISS without changing the pipeline.
-- **Why keep headings in chunks?** Policy documents are organized by topic; prepending the section title to each chunk improves retrieval for short questions.
-- **Why measure abstention?** In production, a confident wrong answer costs more than "the documents don't cover this." Unanswerable questions in the eval set check that the system refuses to guess.
 
 ## Possible next steps
 
