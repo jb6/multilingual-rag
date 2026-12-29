@@ -1,9 +1,11 @@
 """Load documents from a folder (.md, .txt, .pdf)."""
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass
 from pathlib import Path
 
+log = logging.getLogger("rag")
 SUPPORTED = {".md", ".txt", ".pdf"}
 
 
@@ -29,6 +31,8 @@ def load_folder(folder: str | Path) -> list[Document]:
         text = _read_pdf(path) if path.suffix.lower() == ".pdf" else path.read_text(encoding="utf-8")
         if text.strip():
             docs.append(Document(source=path.name, text=text))
+        else:  # often a scanned PDF: without this line, the document would be missing and nobody would know
+            log.warning("no text found, document NOT indexed: %s", path.name)
     if not docs:
         raise ValueError(f"No supported documents found in {folder}")
     return docs

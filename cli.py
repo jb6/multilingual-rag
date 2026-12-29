@@ -54,6 +54,10 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if res.answer:
             print(f"\n{res.answer.answer}\n")
+            if res.answer.status != "ok":
+                print(f"No answer is shown. Reason: {res.answer.status}")
+            if res.answer.suspicious:
+                print(f"Warning: passage {res.answer.suspicious} talks to the AI. It was left out. Check this document.")
         else:
             print("\n(No OPENAI_API_KEY set: showing retrieved passages only.)\n")
         for s in res.sources:

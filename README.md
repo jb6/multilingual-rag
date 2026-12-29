@@ -1,14 +1,22 @@
-# Multilingual RAG: Hebrew, French, English
+# Multilingual RAG
 
-Ask a question in one of three languages, and get an answer from company documents, with its source. If the documents don't contain the answer, the system says so instead of guessing.
+**An assistant that answers questions about a company's documents, in Hebrew, French and English.**
 
-![Illustration: a question about paid leave is answered with its source; a question about stock options is answered "the documents don't cover it"](docs/example.jpg)
+A language model has never read your company's documents, so it can invent an answer.  
+This project finds the right passage first.  
+Then the model answers only from it, shows its source, or says that the documents don't cover the question.
+
+![Illustration: the user asks about paid leave, the passage is found in the employee handbook, and the model answers with its source](docs/example.jpg)
+
+*Illustration with the sample documents.  
+Today, the project runs as an API and a command line.*
 
 ## Architecture
 
 ![Architecture: documents are cut into chunks and indexed once; each question searches the index, and the model answers from four numbered passages](docs/architecture.svg)
 
-**Stack:** Python, NumPy, scikit-learn, Pydantic, FastAPI, pytest. The language model and the embeddings use any OpenAI-compatible service.
+**Stack:** Python, NumPy, scikit-learn, Pydantic, FastAPI, pytest.  
+The language model and the embeddings use any OpenAI-compatible service.
 
 ## Technical decisions
 
@@ -17,6 +25,8 @@ Ask a question in one of three languages, and get an answer from company documen
 | A whole document is too long, and only one part answers | The text is cut by title, 700 characters maximum, and each chunk keeps its title |
 | A sentence can be cut in the middle | Each chunk repeats the last 100 characters of the previous one |
 | The model can invent an answer | It receives only four numbered passages, must cite them, and returns `found: false` when the answer is absent |
+| A document can carry a hidden order for the model | Passages are marked as data.<br>A passage that talks to the model is left out and reported.<br>The model has no tool: it can only write text |
+| A failure can look like an answer | Every answer has a `status`.<br>No proof, invalid output or no connection: the answer is refused, and the reason is shown |
 | The model can cite a passage that doesn't exist | The output is validated with Pydantic, and citations outside the four passages are removed |
 | A question and its answer can be in different languages | Two methods with the same interface: `tfidf` compares letters, `openai` compares meaning |
 | How to know if a change is better | 14 fixed questions, two of them without an answer, and the same metrics for every version |
@@ -25,15 +35,20 @@ Ask a question in one of three languages, and get an answer from company documen
 
 ## Evaluation
 
-`eval/questions.jsonl` has 14 questions: 12 with an answer in the documents, and 2 without. Results of the offline baseline (`python cli.py eval`):
+`eval/questions.jsonl` has 14 questions: 12 with an answer in the documents, and 2 without.  
+Results of the offline baseline (`python cli.py eval`):
 
 | Method | Right document in the first 4 | MRR | English | French | Hebrew |
 | --- | --- | --- | --- | --- | --- |
 | `tfidf` (groups of letters) | **9 of 12** (0.75) | 0.75 | 0.60 | 1.00 | 0.67 |
 
-**The three misses have one cause:** the question and the document are in different languages. For example, "How many days of paid annual leave do employees get?" gives the right chunk a score of 0.387. The same question in Hebrew gives it exactly 0, because Hebrew and English share no letters.
+**The three misses have one cause:** the question and the document are in different languages.  
+For example, "How many days of paid annual leave do employees get?" gives the right chunk a score of 0.387.  
+The same question in Hebrew gives it exactly 0, because Hebrew and English share no letters.
 
-This is the reference that multilingual embeddings must beat. Their results are not published here yet. To measure them: `python cli.py ingest --backend openai && python cli.py eval --llm`, which also gives citation and "not found" accuracy.
+This is the reference that multilingual embeddings must beat.  
+Their results are not published here yet.  
+To measure them: `python cli.py ingest --backend openai && python cli.py eval --llm`, which also gives citation and "not found" accuracy.
 
 ## Quick start
 

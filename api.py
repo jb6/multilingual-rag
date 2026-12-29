@@ -38,5 +38,5 @@ def health() -> dict:
 def ask_endpoint(req: AskRequest) -> dict:
     try:
         return ask(get_index(), req.question, k=req.k).to_dict()
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         raise HTTPException(status_code=503, detail="Index not built. Run: python cli.py ingest")
